@@ -8,30 +8,38 @@ st.set_page_config(page_title="イチゴ総合防除ナビ", page_icon="🍓", l
 st.markdown(
     """
     <style>
-    [class*="st-key-cat_orange"] button {
+    [class*="st-key-cat_orange"] button,
+    [class*="st-key-cat_orange"] a {
         background-color: #F39C12 !important;
         border-color: #F39C12 !important;
         color: white !important;
     }
-    [class*="st-key-cat_green"] button {
+    [class*="st-key-cat_green"] button,
+    [class*="st-key-cat_green"] a {
         background-color: #239B56 !important;
         border-color: #239B56 !important;
         color: white !important;
     }
-    [class*="st-key-cat_red"] button {
+    [class*="st-key-cat_red"] button,
+    [class*="st-key-cat_red"] a {
         background-color: #D64545 !important;
         border-color: #D64545 !important;
         color: white !important;
     }
-    [class*="st-key-cat_blue"] button {
+    [class*="st-key-cat_blue"] button,
+    [class*="st-key-cat_blue"] a {
         background-color: #2878C8 !important;
         border-color: #2878C8 !important;
         color: white !important;
     }
     [class*="st-key-cat_orange"] button:hover,
+    [class*="st-key-cat_orange"] a:hover,
     [class*="st-key-cat_green"] button:hover,
+    [class*="st-key-cat_green"] a:hover,
     [class*="st-key-cat_red"] button:hover,
-    [class*="st-key-cat_blue"] button:hover {
+    [class*="st-key-cat_red"] a:hover,
+    [class*="st-key-cat_blue"] button:hover,
+    [class*="st-key-cat_blue"] a:hover {
         filter: brightness(0.90);
         color: white !important;
     }
@@ -141,6 +149,23 @@ def show_calendar(df):
         help="「すべて」を選ぶと、選択中の表示対象を一つのカレンダーにまとめて表示します。",
     )
 
+    # 防除方法の色分け凡例
+    st.markdown("**防除方法の色分け**")
+    legend_cols = st.columns(4)
+    legend_items = [
+        ("#F39C12", "耕種的防除"),
+        ("#239B56", "生物的防除"),
+        ("#D64545", "物理的防除"),
+        ("#2878C8", "化学的防除"),
+    ]
+    for col, (color, label) in zip(legend_cols, legend_items):
+        with col:
+            st.markdown(
+                f'<div style="background:{color}; color:white; padding:7px 10px; '
+                f'border-radius:6px; text-align:center; font-weight:600;">{label}</div>',
+                unsafe_allow_html=True,
+            )
+
     if selected_target == "すべて":
         view = kind_view
     else:
@@ -211,9 +236,24 @@ def show_calendar(df):
                             "化学的防除": "blue",
                         }
                         color_key = category_colors.get(row["防除分類"], "blue")
-                        # 色分け用コンテナ内にボタンを置き、既存のクリック動作を維持
-                        with st.container(key=f"cat_{color_key}_{target_kind}_{idx}"):
-                            if st.button(
+                        # UV-Bランプの照射は農林水産省の資料を開くリンクボタンにする
+                        normalized_method = normalize(row["防除技術"])
+                        is_uvb_link = (
+                            target_name == "うどんこ病"
+                            and "UV-Bランプの照射" in normalized_method
+                        )
+
+                        # リンクボタンも物理的防除と同じ赤色になるようにする
+                        container_color = "red" if is_uvb_link else color_key
+                        with st.container(key=f"cat_{container_color}_{target_kind}_{idx}"):
+                            if is_uvb_link:
+                                st.link_button(
+                                    label,
+                                    "https://www.maff.go.jp/j/seisan/gizyutu/green/intvw_tochigi.html",
+                                    use_container_width=True,
+                                    help="農林水産省のUV-Bランプに関するページを開きます。",
+                                )
+                            elif st.button(
                                 label,
                                 key=f"cal_{target_kind}_{target_name}_{stage}_{idx}",
                                 use_container_width=True,
