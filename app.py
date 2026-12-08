@@ -43,6 +43,28 @@ st.markdown(
         filter: brightness(0.90);
         color: white !important;
     }
+
+    /* カレンダー表：スマホ縦画面でも列を縦積みにせず、横スクロールで表の形を保つ */
+    .st-key-cal_table {
+        overflow-x: auto;
+        padding-bottom: 0.5rem;
+    }
+    .st-key-cal_table [data-testid="stHorizontalBlock"] {
+        flex-wrap: nowrap !important;
+        min-width: 960px;
+    }
+    .st-key-cal_table [data-testid="stColumn"] {
+        min-width: 0 !important;
+        width: auto !important;
+        flex: 1 1 0 !important;
+    }
+    .st-key-cal_table [data-testid="stColumn"]:first-child {
+        flex: 1.25 1 0 !important;
+    }
+    .st-key-cal_table button p,
+    .st-key-cal_table a p {
+        font-size: 0.85rem;
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -259,91 +281,92 @@ def show_calendar(df):
         "月・実施時期の情報は各防除技術の下に表示します。"
     )
 
-    # カレンダーのヘッダー
-    header_cols = st.columns([1.25, 1, 1, 1, 1, 1])
-    header_cols[0].markdown("**病害虫名**")
-    for i, stage in enumerate(STAGES, start=1):
-        header_cols[i].markdown(f"**{stage}**")
-
-    st.divider()
-
-    # ② 「すべて」の場合も病害虫ごとの行を同じ表に並べて一体表示
-    targets = (
-        view[["種類", "病害虫"]]
-        .drop_duplicates()
-        .sort_values(["種類", "病害虫"])
-        .reset_index(drop=True)
-    )
-
-    if targets.empty:
-        st.info("選択した条件に該当する防除データはありません。")
-        return
-
-    for _, target_row in targets.iterrows():
-        target_kind = target_row["種類"]
-        target_name = target_row["病害虫"]
-        records = view[
-            (view["種類"] == target_kind) &
-            (view["病害虫"] == target_name)
-        ]
-
-        row_cols = st.columns([1.25, 1, 1, 1, 1, 1])
-        with row_cols[0]:
-            kind_label = "病害" if target_kind == "病害" else "害虫"
-            st.markdown(f"**{target_name}**")
-            st.caption(kind_label)
-
+    with st.container(key="cal_table"):
+        # カレンダーのヘッダー
+        header_cols = st.columns([1.25, 1, 1, 1, 1, 1])
+        header_cols[0].markdown("**病害虫名**")
         for i, stage in enumerate(STAGES, start=1):
-            with row_cols[i]:
-                if stage.startswith("栽培後"):
-                    matches = records[
-                        records["時期"].str.contains("栽培後", na=False)
-                    ]
-                else:
-                    matches = records[
-                        records["時期"].str.contains(stage, na=False)
-                    ]
-
-                if matches.empty:
-                    st.caption("—")
-                else:
-                    for idx, row in matches.iterrows():
-                        label = display_method_name(row["防除技術"])
-                        if len(label) > 30:
-                            label = label[:29] + "…"
-
-                        category_colors = {
-                            "耕種的防除": "orange",
-                            "生物的防除": "green",
-                            "物理的防除": "red",
-                            "化学的防除": "blue",
-                        }
-                        color_key = category_colors.get(row["防除分類"], "blue")
-                        # UV-Bランプの照射は農林水産省の資料を開くリンクボタンにする
-                        normalized_method = normalize(row["防除技術"])
-                        is_uvb_link = (
-                            target_name == "うどんこ病"
-                            and "UV-Bランプの照射" in normalized_method
-                        )  # UV-Bは詳細画面（show_uvb_detail）へ遷移する
-
-                        # リンクボタンも物理的防除と同じ赤色になるようにする
-                        container_color = "red" if is_uvb_link else color_key
-                        with st.container(key=f"cat_{container_color}_{target_kind}_{idx}"):
-                            if st.button(
-                                label,
-                                key=f"cal_{target_kind}_{target_name}_{stage}_{idx}",
-                                use_container_width=True,
-                                help=f"{row['防除分類']}｜{row['時期']}",
-                            ):
-                                open_detail(row)
-                                st.rerun()
-
-                        st.caption(
-                            f"{row['防除分類']}｜"
-                            f"{row['時期'].replace(chr(10), ' ')}"
-                        )
+            header_cols[i].markdown(f"**{stage}**")
 
         st.divider()
+
+        # ② 「すべて」の場合も病害虫ごとの行を同じ表に並べて一体表示
+        targets = (
+            view[["種類", "病害虫"]]
+            .drop_duplicates()
+            .sort_values(["種類", "病害虫"])
+            .reset_index(drop=True)
+        )
+
+        if targets.empty:
+            st.info("選択した条件に該当する防除データはありません。")
+            return
+
+        for _, target_row in targets.iterrows():
+            target_kind = target_row["種類"]
+            target_name = target_row["病害虫"]
+            records = view[
+                (view["種類"] == target_kind) &
+                (view["病害虫"] == target_name)
+            ]
+
+            row_cols = st.columns([1.25, 1, 1, 1, 1, 1])
+            with row_cols[0]:
+                kind_label = "病害" if target_kind == "病害" else "害虫"
+                st.markdown(f"**{target_name}**")
+                st.caption(kind_label)
+
+            for i, stage in enumerate(STAGES, start=1):
+                with row_cols[i]:
+                    if stage.startswith("栽培後"):
+                        matches = records[
+                            records["時期"].str.contains("栽培後", na=False)
+                        ]
+                    else:
+                        matches = records[
+                            records["時期"].str.contains(stage, na=False)
+                        ]
+
+                    if matches.empty:
+                        st.caption("—")
+                    else:
+                        for idx, row in matches.iterrows():
+                            label = display_method_name(row["防除技術"])
+                            if len(label) > 30:
+                                label = label[:29] + "…"
+
+                            category_colors = {
+                                "耕種的防除": "orange",
+                                "生物的防除": "green",
+                                "物理的防除": "red",
+                                "化学的防除": "blue",
+                            }
+                            color_key = category_colors.get(row["防除分類"], "blue")
+                            # UV-Bランプの照射は農林水産省の資料を開くリンクボタンにする
+                            normalized_method = normalize(row["防除技術"])
+                            is_uvb_link = (
+                                target_name == "うどんこ病"
+                                and "UV-Bランプの照射" in normalized_method
+                            )  # UV-Bは詳細画面（show_uvb_detail）へ遷移する
+
+                            # リンクボタンも物理的防除と同じ赤色になるようにする
+                            container_color = "red" if is_uvb_link else color_key
+                            with st.container(key=f"cat_{container_color}_{target_kind}_{idx}"):
+                                if st.button(
+                                    label,
+                                    key=f"cal_{target_kind}_{target_name}_{stage}_{idx}",
+                                    use_container_width=True,
+                                    help=f"{row['防除分類']}｜{row['時期']}",
+                                ):
+                                    open_detail(row)
+                                    st.rerun()
+
+                            st.caption(
+                                f"{row['防除分類']}｜"
+                                f"{row['時期'].replace(chr(10), ' ')}"
+                            )
+
+            st.divider()
 
     st.caption(
         "※このカレンダーは登録済みExcelデータを栽培段階別に整理した試作表示です。"
