@@ -80,6 +80,37 @@ def load_ipm_data(path):
             })
     return pd.DataFrame(records).drop_duplicates().reset_index(drop=True)
 
+UVB_CASE_URL = "https://www.maff.go.jp/j/seisan/gizyutu/green/intvw_tochigi.html"
+
+# 農林水産省「総合防除マニュアル（イチゴ編）」92ページ ③UV-Bランプの照射 より
+UVB_DETAILS = {
+    "分類": "物理的防除",
+    "対象": "うどんこ病",
+    "概要": "UV-Bランプを用いてイチゴに紫外線B波（UV-B）を照射することで、植物の免疫機能を活性化させ、うどんこ病の発生を抑制する。",
+    "時期": "定植後、うどんこ病の発生が予想される時期（10月下旬頃）から収穫終了まで",
+    "手順": [
+        ("UV-Bランプの設置", [
+            "単棟ハウス（間口6m×奥行30m）の場合、UV-Bランプを16個、4m間隔で設置。ランプの取り付け高さは1.5mが推奨",
+            "連棟ハウス（間口24m×奥行30m）の場合、UV-Bランプを40個、4m間隔で設置。取り付け高さは1.2mが推奨",
+        ]),
+        ("照射時間の設定", [
+            "夜間の22:00～1:00の間、3時間の照射を行う",
+        ]),
+    ],
+    "注意点": [
+        "安全対策：UV-Bは人体（特に目や皮膚）に影響を及ぼす可能性があるため、点灯中はハウス内への立ち入りを制限し、注意喚起の表示を行うことが重要",
+        "葉焼けの防止：冬期にはUV-B照射による葉焼けが発生しやすいため、照射時間を2時間程度に短縮するなどの調整が必要",
+    ],
+    "コスト": [("UV-Bランプ導入の初期費用", "約130万円/10a")],
+    "適用条件": [
+        "過去うどんこ病の発生が多いこと（発生が少ない圃場では投資効果が低い）",
+        "ハウスの形状：露地栽培ではないこと、UVカットハウスではないこと",
+        "ハウスの高さが低すぎると、葉焼けリスクが高まるため、最低1.5mの高さを確保できること",
+        "電源の確保が可能で、夜間の電力コストが許容範囲内であること",
+        "UV-Bランプの設置・メンテナンスが可能であること（メーカーのサポート等が受けられる等）",
+    ],
+}
+
 # 現時点で説明内容を用意できている技術のみ詳細説明を掲載
 METHOD_DETAILS = {
     "生物農薬の利用（微生物製剤）": {
@@ -118,6 +149,58 @@ def open_detail(row):
     st.session_state["selected_stage"] = row["IPM段階"]
     st.session_state["page"] = "detail"
 
+
+
+def is_uvb_method(method, target=""):
+    return "UV-Bランプの照射" in normalize(method)
+
+
+def show_uvb_detail():
+    d = UVB_DETAILS
+    st.title("防除技術の詳細")
+    st.header("UV-Bランプの照射")
+    c1, c2 = st.columns(2)
+    c1.markdown(f"**防除分類：** {d['分類']}")
+    c2.markdown(f"**対象病害虫：** {d['対象']}")
+    st.divider()
+
+    st.subheader("技術概要")
+    st.info(d["概要"])
+
+    st.subheader("作業時期")
+    st.write(d["時期"])
+
+    st.subheader("作業手順")
+    for i, (title, items) in enumerate(d["手順"], start=1):
+        st.markdown(f"**{i}. {title}**")
+        for item in items:
+            st.markdown(f"- {item}")
+
+    st.subheader("作業のコツ・注意点")
+    for item in d["注意点"]:
+        st.markdown(f"- {item}")
+
+    st.subheader("コスト")
+    for name, cost in d["コスト"]:
+        st.markdown(f"- {name}：**{cost}**")
+
+    st.subheader("適用条件")
+    for item in d["適用条件"]:
+        st.markdown(f"- ✓ {item}")
+
+    st.caption("出典：農林水産省「総合防除マニュアル（イチゴ編）」92ページ ③UV-Bランプの照射")
+    st.divider()
+
+    st.link_button(
+        "農林水産省の詳しい事例を見る",
+        UVB_CASE_URL,
+        type="primary",
+        use_container_width=True,
+        help="農林水産省の栃木県の導入事例ページを開きます。",
+    )
+    if st.button("← カレンダーに戻る"):
+        st.session_state["page"] = "calendar"
+        st.rerun()
 
 
 def show_calendar(df):
@@ -241,19 +324,12 @@ def show_calendar(df):
                         is_uvb_link = (
                             target_name == "うどんこ病"
                             and "UV-Bランプの照射" in normalized_method
-                        )
+                        )  # UV-Bは詳細画面（show_uvb_detail）へ遷移する
 
                         # リンクボタンも物理的防除と同じ赤色になるようにする
                         container_color = "red" if is_uvb_link else color_key
                         with st.container(key=f"cat_{container_color}_{target_kind}_{idx}"):
-                            if is_uvb_link:
-                                st.link_button(
-                                    label,
-                                    "https://www.maff.go.jp/j/seisan/gizyutu/green/intvw_tochigi.html",
-                                    use_container_width=True,
-                                    help="農林水産省のUV-Bランプに関するページを開きます。",
-                                )
-                            elif st.button(
+                            if st.button(
                                 label,
                                 key=f"cal_{target_kind}_{target_name}_{stage}_{idx}",
                                 use_container_width=True,
@@ -280,6 +356,9 @@ def show_calendar(df):
 def show_detail():
     key = st.session_state.get("selected_method", "")
     original = st.session_state.get("selected_original_method", key)
+    if is_uvb_method(original):
+        show_uvb_detail()
+        return
     info = METHOD_DETAILS.get(key)
     st.title("防除技術の詳細")
     st.header(display_method_name(original))
